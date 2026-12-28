@@ -1,0 +1,79 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this is
+
+A voice feedback SaaS for Indian salons, clinics and restaurants. So far it is a skeleton: health checks, a status page and tooling. There are no product tables, recording, login or billing yet.
+
+- `apps/web`: Next.js (App Router), TypeScript, Tailwind, shadcn/ui. Uses npm.
+- `apps/api`: FastAPI, SQLAlchemy 2, Alembic, Python 3.12. Uses uv.
+
+The apps are independent. There is no root `package.json` or monorepo tool, so run npm and uv commands inside the app's folder.
+
+## Commands
+
+From the root, with make and Docker:
+
+| Command | What it does |
+| --- | --- |
+| `make dev` | Runs Postgres, the API (:8000) and the web app (:3000) in Docker, syncing source changes |
+| `make install` | Installs both apps' dependencies on the host |
+| `make test` | Runs all tests (`test-api` or `test-web` for one app) |
+| `make lint` | Runs ruff, ESLint and the TypeScript check (`lint-api` or `lint-web` for one app) |
+| `make format` | Fixes and formats the Python code |
+| `make migrate` | Applies migrations |
+| `make migration m="add businesses"` | Generates a migration from model changes |
+
+Every target except `dev` runs on the host, not in a container. `migrate` and `migration` need Postgres running.
+
+Without make, in `apps/api`:
+
+```
+uv sync
+uv run uvicorn app.main:app --reload
+uv run pytest
+uv run pytest tests/test_health.py::test_health    # one test
+uv run ruff check . && uv run ruff format --check .
+uv run alembic upgrade head
+```
+
+In `apps/web`:
+
+```
+npm ci
+npm run dev
+npm test
+npx vitest run src/lib/api.test.ts -t "is down"    # one file, filtered by test name
+npm run lint
+npm run typecheck
+npm run build
+```
+
+## How it fits together
+
+**The web app calls the API only from the server.** The browser never contacts FastAPI, so the API has no CORS setup. API calls go in `apps/web/src/lib/api.ts`, which imports `server-only` and reads `API_URL`. In Docker that is `http://api:8000`, which a browser could not reach.
+
+**Next.js runs with `cacheComponents` on.** Pages are prerendered, so a component that fetches live data must sit inside `<Suspense>`. `apps/web/src/app/page.tsx` shows the pattern. This Next.js version may differ from what you know: read the guides in `apps/web/node_modules/next/dist/docs/` first. `next dev` rewrites `apps/web/AGENTS.md`, so do not edit that file's generated blocks.
+
+**Database access is synchronous.** Routes that use the database are plain `def` functions and get a session from `get_session` in `apps/api/app/db.py`. `get_session` does not commit; routes that write must.
+
+**Migrations.** Models inherit from `Base` in `app/db.py`. Import each new model module in `alembic/env.py`, or autogenerate will not see its tables. `make dev` applies migrations when the API container starts, not when a new migration file syncs in; run `make migrate` for that.
+
+## Settings
+
+Everything has a local default, so no `.env` file is needed to start. Each `.env.example` lists what can be changed:
+
+- Root `.env`: Postgres credentials and host ports, read by Docker Compose.
+- `apps/api/.env`: `DATABASE_URL`, for running on the host. Alembic uses it too, not `alembic.ini`.
+- `apps/web/.env.local`: `API_URL`, for running on the host.
+
+If you change the database credentials or port in the root `.env`, change `apps/api/.env` to match.
+
+## Tests
+
+API tests marked `integration` need a real Postgres and are skipped unless `TEST_DATABASE_URL` is set as an environment variable (not in `.env`). CI always sets it. Other API tests replace `get_session` through `app.dependency_overrides`.
+
+Web tests sit next to the code they cover. Vitest cannot render async Server Components, so keep logic in plain functions and synchronous components.
+
+CI (`.github/workflows/ci.yml`) runs the same lint and tests, plus migrations against Postgres and a web build.

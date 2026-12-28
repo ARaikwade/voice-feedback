@@ -1,0 +1,10 @@
+.env
+.env.*
+!.env.example
+.DS_Store
+
+# Python (Node ignores are in apps/web/.gitignore)
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
