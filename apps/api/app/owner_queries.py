@@ -28,7 +28,7 @@ class OwnerQueries:
     Routes for owners should read through this class, not query the models directly.
     tests/test_owner_queries.py fails if a public method has no scoping test.
 
-    jobs and demo_requests are left out: they have no link to an organization.
+    jobs, rate_limits and demo_requests are left out: they have no link to an organization.
     """
 
     def __init__(self, session: Session, *, user_id: uuid.UUID, org_id: uuid.UUID) -> None:

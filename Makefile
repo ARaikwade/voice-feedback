@@ -1,4 +1,4 @@
-.PHONY: dev install test test-api test-web lint lint-api lint-web format migrate migration seed
+.PHONY: dev install test test-api test-web lint lint-api lint-web format migrate migration seed worker
 
 # Postgres, API and web app in Docker, with source changes synced in
 dev:
@@ -36,6 +36,10 @@ migrate:
 # Usage: make migration m="add businesses"
 migration:
 	cd apps/api && uv run alembic revision --autogenerate -m "$(m)"
+
+# Runs background jobs. make dev already does this.
+worker:
+	cd apps/api && uv run python -m app.worker
 
 # Adds a demo salon, unless it is already there
 seed:

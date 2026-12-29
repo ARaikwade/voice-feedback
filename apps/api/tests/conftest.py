@@ -48,7 +48,11 @@ def test_engine(alembic_config: Config) -> Iterator[Engine]:
 
 @pytest.fixture
 def session(test_engine: Engine) -> Iterator[Session]:
-    """A session on the test database. Nothing is committed."""
-    with Session(test_engine) as session:
-        yield session
-        session.rollback()
+    """A session on the test database. Even what the code under test commits is undone."""
+    with test_engine.connect() as connection:
+        transaction = connection.begin()
+        with Session(
+            connection, join_transaction_mode="create_savepoint", expire_on_commit=False
+        ) as session:
+            yield session
+        transaction.rollback()
