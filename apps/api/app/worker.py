@@ -13,15 +13,26 @@ from typing import Any
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
+from ai.sarvam import transcribe_feedback
+from app.config import settings
 from app.db import SessionLocal
-from app.jobs import HandlerRunner, JobRunner, claim_job, fail_job, finish_job
+from app.jobs import (
+    TRANSCRIBE,
+    HandlerRunner,
+    JobPostponed,
+    JobRunner,
+    claim_job,
+    fail_job,
+    finish_job,
+    postpone_job,
+)
 from app.rate_limit import WINDOW, delete_expired_counts
 
 logger = logging.getLogger(__name__)
 
 # The function that does each type of job, given the job's payload.
-# TODO: add TRANSCRIBE once there is a speech-to-text provider. Those jobs wait until then.
-HANDLERS: dict[str, Callable[[dict[str, Any]], None]] = {}
+# TODO: add ANALYZE. Those jobs wait until then.
+HANDLERS: dict[str, Callable[[dict[str, Any]], None]] = {TRANSCRIBE: transcribe_feedback}
 
 POLL_SECONDS = 2
 DATABASE_RETRY_SECONDS = 10
@@ -37,6 +48,10 @@ def run_next_job(sessions: sessionmaker[Session], runner: JobRunner) -> bool:
     # No database connection is held while the job runs.
     try:
         runner.run(job)
+    except JobPostponed as exc:
+        logger.warning("Job %s (%s) postponed for %s: %s", job.id, job.type, exc.delay, exc)
+        with sessions() as session:
+            recorded = postpone_job(session, job, exc)
     except Exception as exc:
         logger.exception("Job %s (%s) failed on attempt %d", job.id, job.type, job.attempt)
         with sessions() as session:
@@ -70,8 +85,13 @@ def main() -> None:
     stop = threading.Event()
     for signum in (signal.SIGINT, signal.SIGTERM):
         signal.signal(signum, lambda *_: stop.set())
-    logger.info("Worker started. Job types: %s", ", ".join(HANDLERS) or "none yet")
-    work(SessionLocal, HandlerRunner(HANDLERS), stop)
+    handlers = dict(HANDLERS)
+    if not settings.sarvam_api_key:
+        # Trying them would only use up their retries.
+        logger.warning("SARVAM_API_KEY is not set, so recordings will wait to be transcribed")
+        del handlers[TRANSCRIBE]
+    logger.info("Worker started. Job types: %s", ", ".join(handlers) or "none")
+    work(SessionLocal, HandlerRunner(handlers), stop)
     logger.info("Worker stopped")
 
 

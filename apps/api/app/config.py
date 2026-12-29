@@ -14,6 +14,9 @@ class Settings(BaseSettings):
     s3_access_key_id: str = "local"
     s3_secret_access_key: str = "local"
 
+    # For speech-to-text. Without it, the worker leaves recordings waiting.
+    sarvam_api_key: str = ""
+
     # Feedback requests allowed in each 10 minutes. Customers on a shop's Wi-Fi or on
     # the same mobile network can share an IP address, so do not set that one too low.
     rate_limit_per_qr_code: int = 30

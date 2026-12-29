@@ -11,6 +11,7 @@ from app.jobs import (
     LEASE,
     MAX_RETRIES,
     HandlerRunner,
+    JobPostponed,
     claim_job,
     enqueue,
     fail_job,
@@ -93,6 +94,24 @@ def test_succeeds_on_a_retry(sessions: sessionmaker[Session]) -> None:
 
     job, _ = only_job(sessions)
     assert (job.status, job.attempts) == ("done", 2)
+
+
+def test_postponing_does_not_use_up_retries(sessions: sessionmaker[Session]) -> None:
+    add_job(sessions)
+    times = MAX_RETRIES + 2
+    errors = [JobPostponed("no credits", timedelta(minutes=30)) for _ in range(times)]
+    runner = FakeJobRunner(["transcribe"], errors)
+
+    for _ in range(times):
+        assert run_next_job(sessions, runner) is True
+        job, due_in = only_job(sessions)
+        assert (job.status, job.attempts) == ("queued", 0)
+        assert job.last_error == "JobPostponed: no credits"
+        assert due_in.total_seconds() == pytest.approx(1800, abs=5)
+        make_due(sessions)
+
+    assert run_next_job(sessions, runner) is True
+    assert only_job(sessions)[0].status == "done"
 
 
 def test_leaves_jobs_it_cannot_run(sessions: sessionmaker[Session]) -> None:

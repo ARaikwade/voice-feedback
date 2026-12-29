@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A voice feedback SaaS for Indian salons, clinics and restaurants. So far it has the database tables, health checks, a status page, the customer feedback page and its API routes, a job worker and tooling. Transcription, login and billing do not exist yet.
+A voice feedback SaaS for Indian salons, clinics and restaurants. So far it has the database tables, health checks, a status page, the customer feedback page and its API routes, a job worker, transcription and tooling. Analysis of transcripts, login and billing do not exist yet.
 
 - `apps/web`: Next.js (App Router), TypeScript, Tailwind, shadcn/ui. Uses npm.
 - `apps/api`: FastAPI, SQLAlchemy 2, Alembic, Python 3.12. Uses uv.
@@ -40,6 +40,7 @@ uv run ruff check . && uv run ruff format --check .
 uv run alembic upgrade head
 uv run python -m app.seed
 uv run python -m app.worker
+uv run python -m ai.compare_modes    # transcribes evals/audio in both modes; uses Sarvam credits
 ```
 
 In `apps/web`:
@@ -68,7 +69,9 @@ npm run build
 
 **Rate limits** are counted in Postgres (`app/rate_limit.py`), per QR code and per IP address. The web app passes on `X-Forwarded-For`, and Uvicorn believes it only from addresses in `FORWARDED_ALLOW_IPS`. Production must list the web app and any proxies there, or all customers count as one address.
 
-**Background jobs** are rows in `jobs`. Add one with `enqueue` in the same transaction as the change it belongs to. `app/worker.py` runs them with the functions in `HANDLERS`, and leaves types without a handler queued. A failed job is retried 3 times, after 30 seconds, 2 minutes and 8 minutes. A job may run twice, so handlers must be safe to repeat, and must finish within `LEASE` in `app/jobs.py`.
+**Background jobs** are rows in `jobs`. Add one with `enqueue` in the same transaction as the change it belongs to. `app/worker.py` runs them with the functions in `HANDLERS`, and leaves types without a handler queued. A failed job is retried 3 times, after 30 seconds, 2 minutes and 8 minutes. One that raises `JobPostponed` runs again after the delay it names, without using up a retry. A job may run twice, so handlers must be safe to repeat, and must finish within `LEASE` in `app/jobs.py`.
+
+**Transcription** is in `apps/api/ai/sarvam.py`. Keep the Sarvam SDK's own retries off: they leave out the model, mode and language. `transcribe` jobs stay queued while `SARVAM_API_KEY` is unset, and are postponed when Sarvam is out of credits (402) or rate limited (429).
 
 **Database access is synchronous.** Routes that use the database are plain `def` functions and get a session from `get_session` in `apps/api/app/db.py`. `get_session` does not commit; routes that write must.
 
@@ -80,8 +83,8 @@ npm run build
 
 Everything has a local default, so no `.env` file is needed to start. Each `.env.example` lists what can be changed:
 
-- Root `.env`: Postgres credentials and host ports, read by Docker Compose.
-- `apps/api/.env`: `DATABASE_URL`, the `S3_*` storage settings and the rate limits, for running on the host. Alembic uses it too, not `alembic.ini`.
+- Root `.env`: Postgres credentials, host ports and the worker's `SARVAM_API_KEY`, read by Docker Compose.
+- `apps/api/.env`: `DATABASE_URL`, the `S3_*` storage settings, `SARVAM_API_KEY` and the rate limits, for running on the host. Alembic uses it too, not `alembic.ini`.
 - `apps/web/.env.local`: `API_URL`, for running on the host.
 
 If you change the database credentials or port in the root `.env`, change `apps/api/.env` to match.

@@ -44,7 +44,9 @@ services:
   worker:
     build: apps/api
     command: python -m app.worker
-    environment: *api-environment
+    environment:
+      <<: *api-environment
+      SARVAM_API_KEY: ${SARVAM_API_KEY:-}
     depends_on:
       db:
         condition: service_healthy

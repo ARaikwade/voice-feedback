@@ -1,7 +1,8 @@
 """Background jobs, kept in the jobs table.
 
 A job's status goes from queued to running, then to done or failed. A job that raises
-goes back to queued until it has no retries left. While a job runs, run_after is when its
+goes back to queued until it has no retries left. One that raises JobPostponed goes back
+without using up a retry. While a job runs, run_after is when its
 worker is presumed dead and another worker may take the job over.
 
 A job can therefore run more than once. Handlers must give the same result when repeated.
@@ -19,12 +20,21 @@ from sqlalchemy.orm import Session
 from app.models import Job
 
 TRANSCRIBE = "transcribe"
+ANALYZE = "analyze"
 
 MAX_RETRIES = 3
 FIRST_RETRY_DELAY = timedelta(seconds=30)
 # Longer than any job should take. A slower one would be started a second time.
 LEASE = timedelta(minutes=10)
 MAX_ERROR_LENGTH = 2000
+
+
+class JobPostponed(Exception):
+    """Raised by a job that cannot run for now, through no fault of its own."""
+
+    def __init__(self, message: str, delay: timedelta) -> None:
+        super().__init__(message)
+        self.delay = delay
 
 
 @dataclass(frozen=True)
@@ -116,8 +126,7 @@ def fail_job(session: Session, job: ClaimedJob, error: Exception) -> bool:
 
     Return False if another worker has taken the job over.
     """
-    # Postgres text cannot hold NUL characters.
-    message = f"{type(error).__name__}: {error}".replace("\0", "")[:MAX_ERROR_LENGTH]
+    message = _error_message(error)
     if job.attempt > MAX_RETRIES:
         return _update_claimed(session, job, status="failed", last_error=message)
     return _update_claimed(
@@ -127,6 +136,26 @@ def fail_job(session: Session, job: ClaimedJob, error: Exception) -> bool:
         last_error=message,
         run_after=func.now() + retry_delay(job.attempt),
     )
+
+
+def postpone_job(session: Session, job: ClaimedJob, error: JobPostponed) -> bool:
+    """Queue the job again after the error's delay, without using up a retry, and commit.
+
+    Return False if another worker has taken the job over.
+    """
+    return _update_claimed(
+        session,
+        job,
+        status="queued",
+        attempts=job.attempt - 1,
+        last_error=_error_message(error),
+        run_after=func.now() + error.delay,
+    )
+
+
+def _error_message(error: Exception) -> str:
+    # Postgres text cannot hold NUL characters.
+    return f"{type(error).__name__}: {error}".replace("\0", "")[:MAX_ERROR_LENGTH]
 
 
 def _update_claimed(session: Session, job: ClaimedJob, **values: Any) -> bool:
