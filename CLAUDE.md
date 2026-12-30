@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A voice feedback SaaS for Indian salons, clinics and restaurants. So far it is a skeleton: health checks, a status page and tooling. There are no product tables, recording, login or billing yet.
+A voice feedback SaaS for Indian salons, clinics and restaurants. So far it has the database tables, health checks, a status page and tooling. There are no product routes, recording, login or billing yet.
 
 - `apps/web`: Next.js (App Router), TypeScript, Tailwind, shadcn/ui. Uses npm.
 - `apps/api`: FastAPI, SQLAlchemy 2, Alembic, Python 3.12. Uses uv.
@@ -24,8 +24,9 @@ From the root, with make and Docker:
 | `make format` | Fixes and formats the Python code |
 | `make migrate` | Applies migrations |
 | `make migration m="add businesses"` | Generates a migration from model changes |
+| `make seed` | Adds a demo salon with 3 branches and 6 staff, unless it is already there |
 
-Every target except `dev` runs on the host, not in a container. `migrate` and `migration` need Postgres running.
+Every target except `dev` runs on the host, not in a container. `migrate`, `migration` and `seed` need Postgres running.
 
 Without make, in `apps/api`:
 
@@ -36,6 +37,7 @@ uv run pytest
 uv run pytest tests/test_health.py::test_health    # one test
 uv run ruff check . && uv run ruff format --check .
 uv run alembic upgrade head
+uv run python -m app.seed
 ```
 
 In `apps/web`:
@@ -58,7 +60,9 @@ npm run build
 
 **Database access is synchronous.** Routes that use the database are plain `def` functions and get a session from `get_session` in `apps/api/app/db.py`. `get_session` does not commit; routes that write must.
 
-**Migrations.** Models inherit from `Base` in `app/db.py`. Import each new model module in `alembic/env.py`, or autogenerate will not see its tables. `make dev` applies migrations when the API container starts, not when a new migration file syncs in; run `make migrate` for that.
+**Owner data is read through `OwnerQueries`** in `apps/api/app/owner_queries.py`. It checks that the user owns the organization and limits every query to it. Do not query the models directly in owner routes. A new public method needs an entry in `tests/test_owner_queries.py`, or a test fails.
+
+**Migrations.** Models are in `app/models.py` and inherit from `Base` in `app/db.py`. Import each new model module in `alembic/env.py`, or autogenerate will not see its tables. `make dev` applies migrations when the API container starts, not when a new migration file syncs in; run `make migrate` for that.
 
 ## Settings
 
@@ -72,7 +76,7 @@ If you change the database credentials or port in the root `.env`, change `apps/
 
 ## Tests
 
-API tests marked `integration` need a real Postgres and are skipped unless `TEST_DATABASE_URL` is set as an environment variable (not in `.env`). CI always sets it. Other API tests replace `get_session` through `app.dependency_overrides`.
+API tests marked `integration` need a real Postgres and are skipped unless `TEST_DATABASE_URL` is set as an environment variable (not in `.env`). CI always sets it. They migrate that database themselves; use a separate, empty one, not the development database. Other API tests replace `get_session` through `app.dependency_overrides`.
 
 Web tests sit next to the code they cover. Vitest cannot render async Server Components, so keep logic in plain functions and synchronous components.
 

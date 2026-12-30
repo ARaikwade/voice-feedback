@@ -1,6 +1,7 @@
 from collections.abc import Iterator
+from datetime import datetime
 
-from sqlalchemy import MetaData, create_engine
+from sqlalchemy import DateTime, MetaData, Text, create_engine
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.config import settings
@@ -17,6 +18,7 @@ NAMING_CONVENTION = {
 
 class Base(DeclarativeBase):
     metadata = MetaData(naming_convention=NAMING_CONVENTION)
+    type_annotation_map = {str: Text, datetime: DateTime(timezone=True)}
 
 
 engine = create_engine(
