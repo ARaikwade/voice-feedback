@@ -156,6 +156,19 @@ class Job(Base):
     last_error: Mapped[str | None]
 
 
+class RateLimit(Base):
+    """How many requests a key made in the window that began at `window_start`.
+
+    `key` is "ip:" and an address, or "qr:" and a QR code's ID. The worker deletes old rows.
+    """
+
+    __tablename__ = "rate_limits"
+
+    key: Mapped[str] = mapped_column(primary_key=True)
+    window_start: Mapped[datetime] = mapped_column(primary_key=True, index=True)
+    count: Mapped[int]
+
+
 class WeeklyReport(Base):
     __tablename__ = "weekly_reports"
     __table_args__ = (UniqueConstraint("branch_id", "week_start"),)

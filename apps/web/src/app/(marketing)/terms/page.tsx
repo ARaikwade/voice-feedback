@@ -10,9 +10,10 @@ export const metadata: Metadata = {
 
 export default function TermsPage() {
   return (
-    <LegalPage
-      title="Terms of service"
-      text="This page is a placeholder. Our terms of service will be published here before launch."
-    />
+    <LegalPage title="Terms of service">
+      <p>
+        This page is a placeholder. Our terms of service will be published here before launch.
+      </p>
+    </LegalPage>
   );
 }

@@ -27,9 +27,16 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+      storage:
+        image: adobe/s3mock:5.2.3
+        env:
+          COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS: feedback-audio
+        ports:
+          - 9090:9090
     env:
       DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/voice_feedback_test
       TEST_DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/voice_feedback_test
+      TEST_S3_ENDPOINT_URL: http://localhost:9090
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7

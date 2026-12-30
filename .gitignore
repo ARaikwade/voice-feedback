@@ -8,3 +8,6 @@
 __pycache__/
 .pytest_cache/
 .ruff_cache/
+
+# Clips for comparing transcriptions. They may be real customers' voices.
+/evals/audio/
