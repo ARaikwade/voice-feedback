@@ -1,4 +1,4 @@
-.PHONY: dev install test test-api test-web lint lint-api lint-web format migrate migration
+.PHONY: dev install test test-api test-web lint lint-api lint-web format migrate migration seed
 
 # Postgres, API and web app in Docker, with source changes synced in
 dev:
@@ -36,3 +36,7 @@ migrate:
 # Usage: make migration m="add businesses"
 migration:
 	cd apps/api && uv run alembic revision --autogenerate -m "$(m)"
+
+# Adds a demo salon, unless it is already there
+seed:
+	cd apps/api && uv run python -m app.seed

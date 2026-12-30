@@ -3,11 +3,11 @@ from logging.config import fileConfig
 from sqlalchemy import create_engine, pool
 
 from alembic import context
+from app import models  # noqa: F401
 from app.config import settings
 from app.db import Base
 
-# Import every module that defines models here, or autogenerate will not see its tables.
-from app.models import demo_request  # noqa: F401
+# Import every module that defines models above, or autogenerate will not see its tables.
 
 config = context.config
 if config.config_file_name is not None:

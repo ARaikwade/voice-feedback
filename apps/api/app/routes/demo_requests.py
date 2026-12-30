@@ -6,7 +6,7 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from app.db import get_session
-from app.models.demo_request import DemoRequest
+from app.models import DemoRequest
 
 router = APIRouter(prefix="/demo-requests", tags=["demo requests"])
 
@@ -33,6 +33,14 @@ class DemoRequestIn(BaseModel):
 def create_demo_request(
     data: DemoRequestIn, session: Annotated[Session, Depends(get_session)]
 ) -> dict[str, str]:
-    session.add(DemoRequest(**data.model_dump()))
+    session.add(
+        DemoRequest(
+            name=data.name,
+            company=data.business_name,
+            business_type=data.business_type,
+            phone=data.phone,
+            message=data.message,
+        )
+    )
     session.commit()
     return {"status": "received"}

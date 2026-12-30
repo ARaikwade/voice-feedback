@@ -1,14 +1,13 @@
-import os
 from unittest.mock import Mock
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, select
+from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
-from app.db import Base, get_session
+from app.db import get_session
 from app.main import app
-from app.models.demo_request import DemoRequest
+from app.models import DemoRequest
 
 VALID = {
     "name": "Asha Rao",
@@ -31,6 +30,7 @@ def test_saves_a_demo_request(client: TestClient, session: Mock) -> None:
     assert response.status_code == 201
     saved = session.add.call_args.args[0]
     assert saved.name == "Asha Rao"
+    assert saved.company == "Asha Salon"
     assert saved.phone == "+919876543210"
     session.commit.assert_called_once()
 
@@ -70,18 +70,15 @@ def test_rejects_invalid_fields(client: TestClient, session: Mock, field: str, v
 
 
 @pytest.mark.integration
-def test_saves_to_real_postgres(client: TestClient) -> None:
-    engine = create_engine(os.environ["TEST_DATABASE_URL"])
-    try:
-        # The outer transaction is rolled back, so the test leaves no table or rows behind.
-        with engine.connect() as connection, connection.begin() as transaction:
-            Base.metadata.create_all(connection)
-            with Session(connection, join_transaction_mode="create_savepoint") as session:
-                app.dependency_overrides[get_session] = lambda: session
-                assert client.post("/demo-requests", json=VALID).status_code == 201
-                saved = session.scalars(select(DemoRequest)).all()[-1]
-                assert saved.phone == "+919876543210"
-                assert saved.created_at is not None
-            transaction.rollback()
-    finally:
-        engine.dispose()
+def test_saves_to_real_postgres(client: TestClient, test_engine: Engine) -> None:
+    # The outer transaction is rolled back, so the test leaves no rows behind.
+    with test_engine.connect() as connection, connection.begin() as transaction:
+        with Session(connection, join_transaction_mode="create_savepoint") as session:
+            app.dependency_overrides[get_session] = lambda: session
+            data = VALID | {"message": "Call after 5"}
+            assert client.post("/demo-requests", json=data).status_code == 201
+            saved = session.scalars(select(DemoRequest)).one()
+            assert (saved.company, saved.phone) == ("Asha Salon", "+919876543210")
+            assert saved.message == "Call after 5"
+            assert saved.created_at is not None
+        transaction.rollback()
