@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { connection } from "next/server";
 
@@ -11,12 +12,17 @@ import {
 } from "@/components/ui/card";
 import { isApiUp } from "@/lib/api";
 
+export const metadata: Metadata = {
+  title: "Status",
+  robots: { index: false },
+};
+
 async function LiveApiStatus() {
   await connection(); // check on every request, never at build time
   return <ApiStatus up={await isApiUp()} />;
 }
 
-export default function Home() {
+export default function StatusPage() {
   return (
     <main className="flex flex-1 items-center justify-center p-6">
       <Card className="w-full max-w-md">

@@ -11,5 +11,5 @@ rate_limits	key, window_start, count
 weekly_reports	id, branch_id, week_start, content, sent_at
 subscriptions	org_id, razorpay_subscription_id, plan, status, current_period_end
 usage	org_id, month, clips, audio_seconds, tokens_in, tokens_out, cost_inr
-demo_requests	id, name, company, email, phone, business_type, created_at
+demo_requests	id, name, company, email, phone, business_type, message, created_at
 audit_log	id, org_id, user_id, action, target, created_at

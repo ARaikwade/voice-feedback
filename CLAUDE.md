@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A voice feedback SaaS for Indian salons, clinics and restaurants. So far it has the database tables, health checks, a status page, the customer feedback page and its API routes, a job worker, transcription and tooling. Analysis of transcripts, login and billing do not exist yet.
+A voice feedback SaaS for Indian salons, clinics and restaurants. So far it has the database tables, a marketing site with a demo request form, health checks, a status page, the customer feedback page and its API routes, a job worker, transcription and tooling. Analysis of transcripts, login and billing do not exist yet.
 
 - `apps/web`: Next.js (App Router), TypeScript, Tailwind, shadcn/ui. Uses npm.
 - `apps/api`: FastAPI, SQLAlchemy 2, Alembic, Python 3.12. Uses uv.
@@ -61,7 +61,11 @@ npm run build
 
 **The web app calls the API only from the server.** The browser never contacts FastAPI, so the API has no CORS setup. API calls go in `apps/web/src/lib/api.ts`, which imports `server-only` and reads `API_URL`. In Docker that is `http://api:8000`, which a browser could not reach. Feedback uploads go through the route handler `apps/web/src/app/api/feedback/route.ts`.
 
-**Next.js runs with `cacheComponents` on.** Pages are prerendered, so a component that fetches live data must sit inside `<Suspense>`. `apps/web/src/app/page.tsx` shows the pattern. This Next.js version may differ from what you know: read the guides in `apps/web/node_modules/next/dist/docs/` first. `next dev` rewrites `apps/web/AGENTS.md`, so do not edit that file's generated blocks.
+**Next.js runs with `cacheComponents` on.** Pages are prerendered, so a component that fetches live data must sit inside `<Suspense>`. `apps/web/src/app/status/page.tsx` shows the pattern. This Next.js version may differ from what you know: read the guides in `apps/web/node_modules/next/dist/docs/` first. `next dev` rewrites `apps/web/AGENTS.md`, so do not edit that file's generated blocks.
+
+**Marketing site.** `/`, `/privacy` and `/terms` are in `src/app/(marketing)`, with their sections in `src/components/marketing`. They are fully static, so keep live data out of them. The feedback page links to `/privacy` too. Plans, testimonials and the trial link are in `src/config`. The testimonials section is hidden while its list is empty.
+
+**Demo requests.** The form calls a server action (`src/app/actions.ts`), which posts to `POST /demo-requests`. The API holds the validation rules. The web app only maps the fields in a 422 response to messages, in `src/lib/demo-request.ts`, so keep field names the same on both sides.
 
 **`POST /public/feedback` is public and trusts nothing the browser says.** `app/audio.py` measures a recording's length from its audio packets. A recording is stored as `org/branch/date/feedback.ext` (UTC date) before its row is saved. Typed text goes in `transcript`; only recordings get a `transcribe` job.
 

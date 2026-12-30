@@ -1,13 +1,20 @@
 import type { Metadata } from "next";
 
-export const metadata: Metadata = { title: "Privacy" };
+import { LegalPage } from "@/components/marketing/legal-page";
 
+// Customers reach this page from the feedback form, so a change of meaning here
+// needs a new CONSENT_VERSION.
 // TODO before launch: have this reviewed, and add how long feedback is kept,
-// who processes it, and a contact for access and deletion requests.
-export default function Privacy() {
+// who processes it, a contact for access and deletion requests, and what happens
+// to demo requests. Then remove `robots`.
+export const metadata: Metadata = {
+  title: "Privacy",
+  robots: { index: false },
+};
+
+export default function PrivacyPage() {
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 px-4 py-8">
-      <h1 className="text-2xl font-semibold">Privacy</h1>
+    <LegalPage title="Privacy">
       <p>
         When you send feedback, we collect your rating, your voice recording or
         typed message, and the language you used the page in.
@@ -21,6 +28,6 @@ export default function Privacy() {
         until you press Send.
       </p>
       <p>We save your language choice in a cookie on your phone.</p>
-    </main>
+    </LegalPage>
   );
 }

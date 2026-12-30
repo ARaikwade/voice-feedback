@@ -216,6 +216,7 @@ class DemoRequest(Base):
     email: Mapped[str | None]
     phone: Mapped[str | None]
     business_type: Mapped[str | None]
+    message: Mapped[str | None]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
